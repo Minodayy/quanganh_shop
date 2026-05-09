@@ -2,53 +2,6 @@
 session_start(); 
 require_once 'db.php';
 
-// --- CHỈ ADMIN MỚI ĐƯỢC PHÉP THỰC HIỆN CÁC HÀNH ĐỘNG NÀY ---
-if (isset($_SESSION['role']) && $_SESSION['role'] === 'admin') {
-    
-    if (isset($_GET['delete_id'])) {
-        $del_id = (int)$_GET['delete_id'];
-        $conn->query("DELETE FROM products WHERE id = $del_id");
-        header("Location: index.php"); 
-        exit();
-    }
-
-    if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_product'])) {
-        $id = $_POST['product_id'];
-        $category = $conn->real_escape_string($_POST['category']); 
-        $code = $conn->real_escape_string($_POST['code']);
-        $title = $conn->real_escape_string($_POST['title']);
-        $price = $conn->real_escape_string($_POST['price']);
-        $old_price = $conn->real_escape_string($_POST['old_price']);
-        $saving = (int)$_POST['saving'];
-        $warranty = $conn->real_escape_string($_POST['warranty']);
-        $specs = $conn->real_escape_string($_POST['specs']);
-
-        $image = isset($_POST['old_image']) ? $conn->real_escape_string($_POST['old_image']) : ''; 
-        
-        if(isset($_FILES['image_file']) && $_FILES['image_file']['error'] == 0) {
-            $target_dir = "images/";
-            if (!file_exists($target_dir)) { mkdir($target_dir, 0777, true); }
-            $file_name = time() . "_" . basename($_FILES["image_file"]["name"]);
-            $target_file = $target_dir . $file_name;
-            if (move_uploaded_file($_FILES["image_file"]["tmp_name"], $target_file)) {
-                $image = $target_file; 
-            }
-        }
-
-        if (!empty($id)) {
-            $sql = "UPDATE products SET category='$category', code='$code', title='$title', price='$price', old_price='$old_price', saving='$saving', image='$image', warranty='$warranty', specs='$specs' WHERE id=$id";
-        } else {
-            $sql = "INSERT INTO products (category, code, title, price, old_price, saving, image, warranty, specs) VALUES ('$category', '$code', '$title', '$price', '$old_price', '$saving', '$image', '$warranty', '$specs')";
-        }
-        $conn->query($sql);
-        
-        $redirect_url = "index.php";
-        if(isset($_GET['category'])) { $redirect_url .= "?category=" . $_GET['category']; }
-        header("Location: " . $redirect_url); 
-        exit();
-    }
-}
-
 // XÁC ĐỊNH DANH MỤC ĐANG XEM 
 $current_cat = isset($_GET['category']) ? $_GET['category'] : 'home'; 
 
@@ -153,18 +106,6 @@ $fake_tags = [
         .fs-view-all { display: inline-block; background: rgba(0,0,0,0.3); color: white; border: 1px solid rgba(255,255,255,0.5); padding: 8px 25px; border-radius: 20px; font-weight: bold; text-decoration: none; font-size: 14px; transition: 0.2s;}
         .fs-view-all:hover { background: rgba(0,0,0,0.6); }
 
-        /* CÁC MODAL, TOAST */
-        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.6); z-index: 9999; justify-content: center; align-items: center; }
-        .modal-content { background-color: white; padding: 30px; border-radius: 12px; width: 600px; max-width: 90%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
-        .modal-content h3 { margin-top: 0; margin-bottom: 20px; color: #0b8a2e; border-bottom: 2px solid #f3f4f6; padding-bottom: 10px; font-size: 20px; }
-        .modal-content label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 13px; color: #374151; }
-        .modal-content input[type="text"], .modal-content input[type="number"], .modal-content select, .modal-content textarea { width: 100%; padding: 10px 15px; margin-bottom: 15px; border: 1px solid #d1d5db; border-radius: 6px; font-family: inherit; font-size: 14px; box-sizing: border-box; outline: none; transition: border 0.2s; }
-        .modal-content input[type="file"] { width: 100%; padding: 8px; margin-bottom: 5px; border: 1px dashed #0b8a2e; border-radius: 6px; background: #f0fdf4; color: #166534; cursor: pointer; }
-        .modal-content input:focus, .modal-content select:focus, .modal-content textarea:focus { border-color: #0b8a2e; }
-        .modal-buttons { display: flex; justify-content: flex-end; gap: 15px; margin-top: 10px; }
-        .btn-cancel { background-color: #f3f4f6; color: #4b5563; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; }
-        .btn-save { background-color: #0b8a2e; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; }
-
         #toast { visibility: hidden; min-width: 250px; background-color: #0b8a2e; color: #fff; text-align: center; border-radius: 8px; padding: 15px 20px; position: fixed; z-index: 10000; left: 50%; bottom: 30px; transform: translateX(-50%); font-size: 15px; font-weight: bold; box-shadow: 0 5px 15px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 10px; }
         #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
         @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
@@ -195,12 +136,13 @@ $fake_tags = [
 
     <header class="main-header">
         <a href="index.php" class="logo"><span style="color: #0b8a2e; font-size: 28px; font-weight: 900; letter-spacing: -1px;">QUANG ANH TECH</span></a>
-        <div class="search-bar">
-            <input type="text" placeholder="Nhập tên sản phẩm...">
-            <button class="search-btn"><i class="fas fa-search"></i></button>
-        </div>
+        
+        <form action="index.php" method="GET" class="search-bar">
+            <input type="text" name="search" placeholder="Nhập tên sản phẩm..." value="<?php echo isset($_GET['search']) ? htmlspecialchars($_GET['search']) : ''; ?>">
+            <button type="submit" class="search-btn"><i class="fas fa-search"></i></button>
+        </form>
+
         <div class="header-icons">
-            <div class="header-icon"><i class="fas fa-file-invoice"></i><span>Xây dựng cấu hình</span></div>
             <div class="header-icon"><i class="fas fa-heart"></i><span class="count">0</span><span>Yêu thích</span></div>
             <div class="header-icon" onclick="window.location.href='cart.php'" style="cursor:pointer;">
                 <i class="fas fa-shopping-cart"></i>
@@ -226,7 +168,7 @@ $fake_tags = [
             <a href="#">BLOG</a>
             <?php if(isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
                 <span style="color: rgba(255,255,255,0.3); margin: 0 5px;">|</span>
-                <a href="customers.php" style="color: #facc15 !important;"><i class="fas fa-users-cog"></i> QUẢN LÝ KHÁCH HÀNG</a>
+                <a href="admin/index.php" style="color: #facc15 !important;"><i class="fas fa-users-cog"></i> VÀO TRANG QUẢN TRỊ</a>
             <?php endif; ?>
         </div>
     </nav>
@@ -282,12 +224,15 @@ $fake_tags = [
                 ?>
                 <div class="fs-item">
                     <div class="fs-discount-tag">-<?php echo $fs_item['saving']; ?>%</div>
-                    <img src="<?php echo $fs_item['image']; ?>" alt="Flash Sale Product">
-                    <div class="fs-title"><?php echo $fs_item['title']; ?></div>
-                    <div class="fs-price-row">
-                        <span class="fs-price-current"><?php echo $fs_item['price']; ?></span>
-                        <span class="fs-price-old"><?php echo $fs_item['old_price']; ?></span>
-                    </div>
+                    
+                    <a href="product_detail.php?id=<?php echo $fs_item['id']; ?>" style="text-decoration: none; color: inherit; display: block;">
+                        <img src="<?php echo $fs_item['image']; ?>" alt="Flash Sale Product">
+                        <div class="fs-title"><?php echo $fs_item['title']; ?></div>
+                        <div class="fs-price-row">
+                            <span class="fs-price-current"><?php echo $fs_item['price']; ?></span>
+                            <span class="fs-price-old"><?php echo $fs_item['old_price']; ?></span>
+                        </div>
+                    </a>
                     <button class="fs-add-btn add-to-cart" data-id="<?php echo $fs_item['id']; ?>">Thêm vào giỏ</button>
                     <div class="fs-progress-container">
                         <div class="fs-progress-bar" style="width: <?php echo $percent_sold; ?>%;"></div>
@@ -307,158 +252,118 @@ $fake_tags = [
     <?php endif; ?>
 
     <section class="product-section">
-        
-        <div style="display: flex; justify-content: flex-end; margin-bottom: 20px;">
-            <?php if(isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
-            <button onclick="openAddModal()" style="background-color: #0b8a2e; color: white; border: none; padding: 10px 20px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 14px;">
-                <i class="fas fa-plus"></i> Thêm Sản Phẩm
-            </button>
-            <?php endif; ?>
-        </div>
-
         <?php 
-        // VÒNG LẶP RENDER CÁC DANH MỤC
-        foreach ($categories_to_render as $cat_key => $cat_name): 
-            // Nếu ở trang chủ: Giới hạn mỗi danh mục chỉ hiện 10 sản phẩm để web không bị nặng
-            // Nếu ở trang danh mục chi tiết: Hiện toàn bộ
-            if ($current_cat == 'home') {
-                $sql = "SELECT * FROM products WHERE category='$cat_key' ORDER BY id DESC LIMIT 10";
-            } else {
-                $sql = "SELECT * FROM products WHERE category='$cat_key' ORDER BY id DESC";
-            }
-            $result = $conn->query($sql);
-            
-            // Chỉ vẽ ra cái Ribbon màu xanh nếu danh mục đó có sản phẩm 
-            // (hoặc nếu đang ở trang chi tiết thì cứ vẽ ra để báo 'Chưa có sản phẩm')
-            if (($result && $result->num_rows > 0) || $current_cat != 'home'):
+        // --- LOGIC KIỂM TRA TÌM KIẾM HOẶC RENDER DANH MỤC ---
+        $search_keyword = isset($_GET['search']) ? trim($_GET['search']) : '';
+
+        if (!empty($search_keyword)): 
+            // Nếu có tìm kiếm thì load theo keyword
+            $safe_keyword = $conn->real_escape_string($search_keyword);
+            $sql_search = "SELECT * FROM products WHERE title LIKE '%$safe_keyword%' OR code LIKE '%$safe_keyword%' ORDER BY id DESC";
+            $result_search = $conn->query($sql_search);
         ?>
-        
-        <div class="cat-block-header">
-            <h2><?php echo $cat_name; ?></h2>
-            
-            <?php if($current_cat == 'home' && $result->num_rows > 0): ?>
-                <div class="cat-tags">
-                    <?php 
-                    // In vài cái thẻ Tag giả lập để trang trí (PC I3, PC I5...)
-                    if(isset($fake_tags[$cat_key])) {
-                        foreach($fake_tags[$cat_key] as $tag) { echo "<span>$tag</span>"; }
-                    }
-                    ?>
-                    <a href="index.php?category=<?php echo $cat_key; ?>" class="view-all">Xem tất cả <i class="fas fa-angle-double-right"></i></a>
-                </div>
-            <?php endif; ?>
-        </div>
+            <div class="cat-block-header">
+                <h2>KẾT QUẢ TÌM KIẾM CHO: "<?php echo htmlspecialchars($search_keyword); ?>"</h2>
+            </div>
+            <p style="margin-bottom: 20px; color: #666; font-size: 15px;">Tìm thấy <b><?php echo $result_search->num_rows; ?></b> sản phẩm phù hợp.</p>
 
-        <div class="product-grid" style="margin-bottom: 50px;">
-            <?php if ($result && $result->num_rows > 0): ?>
-                <?php while($product = $result->fetch_assoc()): ?>
-                    <div class="product-card">
-                        <img src="<?php echo $product['image']; ?>" alt="Product">
-                        <div class="product-code">Mã SP: <?php echo $product['code']; ?></div>
-                        <div class="product-title"><?php echo $product['title']; ?></div>
-                        <div class="product-price"><?php echo $product['price']; ?></div>
-                        
-                        <?php if(!empty($product['old_price'])): ?>
-                        <div class="product-old-price"><del><?php echo $product['old_price']; ?></del> <span class="saving">(Tiết kiệm: <?php echo $product['saving']; ?>%)</span></div>
-                        <?php else: ?><div class="product-old-price" style="visibility: hidden;"><del>0đ</del></div><?php endif; ?>
-
-                        <div class="product-actions">
-                            <span class="status"><i class="fas fa-check"></i> Còn hàng</span>
-                            <span class="add-to-cart" data-id="<?php echo $product['id']; ?>" style="cursor:pointer;"><i class="fas fa-shopping-cart"></i> Thêm vào giỏ</span>
-                        </div>
-
-                        <?php if(isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
-                        <div class="admin-controls">
-                            <button class="btn-edit" 
-                                data-id="<?php echo $product['id']; ?>"
-                                data-category="<?php echo $product['category']; ?>" 
-                                data-code="<?php echo $product['code']; ?>"
-                                data-title="<?php echo htmlspecialchars($product['title']); ?>"
-                                data-price="<?php echo $product['price']; ?>"
-                                data-oldprice="<?php echo $product['old_price']; ?>"
-                                data-saving="<?php echo $product['saving']; ?>"
-                                data-image="<?php echo $product['image']; ?>"
-                                data-warranty="<?php echo $product['warranty']; ?>"
-                                data-specs="<?php echo htmlspecialchars($product['specs']); ?>"
-                                onclick="openEditModal(this)"><i class="fas fa-edit"></i> Sửa</button>
-                            <a href="index.php?delete_id=<?php echo $product['id']; ?>" class="btn-delete" onclick="return confirm('Bạn có chắc chắn muốn xóa sản phẩm này?');"><i class="fas fa-trash"></i> Xóa</a>
-                        </div>
-                        <?php endif; ?>
-
-                        <div class="product-popup">
-                            <div class="popup-title"><?php echo $product['title']; ?></div>
-                            <div class="popup-price-row"><span class="label">Giá bán:</span><span class="popup-price"><?php echo $product['price']; ?></span></div>
-                            <div class="popup-row"><span class="label">Bảo hành:</span><span class="popup-text"><?php echo $product['warranty']; ?></span></div>
-                            <div class="popup-row"><span class="label">Thông số sản phẩm:</span>
-                                <ul class="popup-specs">
-                                    <?php $specs_list = !empty($product['specs']) ? explode(',', $product['specs']) : [];
-                                    foreach ($specs_list as $spec): ?><li><i class="fas fa-check"></i> <?php echo trim($spec); ?></li><?php endforeach; ?>
-                                </ul>
+            <div class="product-grid" style="margin-bottom: 50px;">
+                <?php if ($result_search && $result_search->num_rows > 0): ?>
+                    <?php while($product = $result_search->fetch_assoc()): ?>
+                        <div class="product-card">
+                            <a href="product_detail.php?id=<?php echo $product['id']; ?>" style="text-decoration: none; color: inherit; display: block;">
+                                <img src="<?php echo $product['image']; ?>" alt="Product">
+                                <div class="product-code">Mã SP: <?php echo $product['code']; ?></div>
+                                <div class="product-title"><?php echo $product['title']; ?></div>
+                                <div class="product-price"><?php echo $product['price']; ?></div>
+                                <?php if(!empty($product['old_price'])): ?>
+                                <div class="product-old-price"><del><?php echo $product['old_price']; ?></del> <span class="saving">(Tiết kiệm: <?php echo $product['saving']; ?>%)</span></div>
+                                <?php else: ?><div class="product-old-price" style="visibility: hidden;"><del>0đ</del></div><?php endif; ?>
+                            </a>
+                            <div class="product-actions">
+                                <span class="status"><i class="fas fa-check"></i> Còn hàng</span>
+                                <span class="add-to-cart" data-id="<?php echo $product['id']; ?>" style="cursor:pointer;"><i class="fas fa-shopping-cart"></i> Thêm vào giỏ</span>
                             </div>
                         </div>
-                    </div>
-                <?php endwhile; ?>
-            <?php else: ?>
-                <p style='grid-column: 1 / -1; text-align: center; color: #666; padding: 40px; background: white; border-radius: 8px;'>Chưa có sản phẩm nào trong danh mục này.</p>
-            <?php endif; ?>
-        </div>
-        
+                    <?php endwhile; ?>
+                <?php else: ?>
+                    <p style='grid-column: 1 / -1; text-align: center; color: #d32f2f; padding: 40px; background: white; border-radius: 8px; font-weight:bold;'>Không tìm thấy sản phẩm nào khớp với từ khóa "<?php echo htmlspecialchars($search_keyword); ?>".</p>
+                <?php endif; ?>
+            </div>
+
         <?php 
-            endif; // Kết thúc điều kiện hiển thị block
-        endforeach; // Kết thúc vòng lặp danh mục
+        else: 
+            // Nếu không có tìm kiếm, load các danh mục bình thường
+            foreach ($categories_to_render as $cat_key => $cat_name): 
+                if ($current_cat == 'home') {
+                    $sql = "SELECT * FROM products WHERE category='$cat_key' ORDER BY id DESC LIMIT 10";
+                } else {
+                    $sql = "SELECT * FROM products WHERE category='$cat_key' ORDER BY id DESC";
+                }
+                $result = $conn->query($sql);
+                
+                if (($result && $result->num_rows > 0) || $current_cat != 'home'):
+        ?>
+        
+            <div class="cat-block-header">
+                <h2><?php echo $cat_name; ?></h2>
+                
+                <?php if($current_cat == 'home' && $result->num_rows > 0): ?>
+                    <div class="cat-tags">
+                        <?php 
+                        if(isset($fake_tags[$cat_key])) {
+                            foreach($fake_tags[$cat_key] as $tag) { echo "<span>$tag</span>"; }
+                        }
+                        ?>
+                        <a href="index.php?category=<?php echo $cat_key; ?>" class="view-all">Xem tất cả <i class="fas fa-angle-double-right"></i></a>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <div class="product-grid" style="margin-bottom: 50px;">
+                <?php if ($result && $result->num_rows > 0): ?>
+                    <?php while($product = $result->fetch_assoc()): ?>
+                        <div class="product-card">
+                            
+                            <a href="product_detail.php?id=<?php echo $product['id']; ?>" style="text-decoration: none; color: inherit; display: block;">
+                                <img src="<?php echo $product['image']; ?>" alt="Product">
+                                <div class="product-code">Mã SP: <?php echo $product['code']; ?></div>
+                                <div class="product-title"><?php echo $product['title']; ?></div>
+                                <div class="product-price"><?php echo $product['price']; ?></div>
+                                
+                                <?php if(!empty($product['old_price'])): ?>
+                                <div class="product-old-price"><del><?php echo $product['old_price']; ?></del> <span class="saving">(Tiết kiệm: <?php echo $product['saving']; ?>%)</span></div>
+                                <?php else: ?><div class="product-old-price" style="visibility: hidden;"><del>0đ</del></div><?php endif; ?>
+                            </a>
+                            <div class="product-actions">
+                                <span class="status"><i class="fas fa-check"></i> Còn hàng</span>
+                                <span class="add-to-cart" data-id="<?php echo $product['id']; ?>" style="cursor:pointer;"><i class="fas fa-shopping-cart"></i> Thêm vào giỏ</span>
+                            </div>
+
+                            <div class="product-popup">
+                                <div class="popup-title"><?php echo $product['title']; ?></div>
+                                <div class="popup-price-row"><span class="label">Giá bán:</span><span class="popup-price"><?php echo $product['price']; ?></span></div>
+                                <div class="popup-row"><span class="label">Bảo hành:</span><span class="popup-text"><?php echo $product['warranty']; ?></span></div>
+                                <div class="popup-row"><span class="label">Thông số sản phẩm:</span>
+                                    <ul class="popup-specs">
+                                        <?php $specs_list = !empty($product['specs']) ? explode(',', $product['specs']) : [];
+                                        foreach ($specs_list as $spec): ?><li><i class="fas fa-check"></i> <?php echo trim($spec); ?></li><?php endforeach; ?>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endwhile; ?>
+                <?php else: ?>
+                    <p style='grid-column: 1 / -1; text-align: center; color: #666; padding: 40px; background: white; border-radius: 8px;'>Chưa có sản phẩm nào trong danh mục này.</p>
+                <?php endif; ?>
+            </div>
+            
+        <?php 
+                endif; 
+            endforeach; 
+        endif; // Kết thúc logic kiểm tra tìm kiếm
         ?>
     </section>
-
-    <?php if(isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
-    <div id="productModal" class="modal-overlay">
-        <div class="modal-content">
-            <h3 id="modalTitle">Thêm Sản Phẩm</h3>
-            <form method="POST" action="index.php<?php echo isset($_GET['category']) ? '?category='.$_GET['category'] : ''; ?>" enctype="multipart/form-data">
-                <input type="hidden" name="product_id" id="form_id" value="">
-                <input type="hidden" name="old_image" id="form_old_image" value="">
-                
-                <label>Danh mục sản phẩm:</label>
-                <select name="category" id="form_category" style="width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box;">
-                    <option value="pc_gaming_intel">PC Gaming Intel</option>
-                    <option value="pc_van_phong">PC Văn Phòng - Game Nhẹ</option>
-                    <option value="bo_may_tinh_choi_game">Bộ Máy Tính Chơi Game</option>
-                    <option value="pc_do_hoa">PC Đồ Hoạ</option>
-                    <option value="pc_gaming_amd">PC Gaming AMD</option>
-                    <option value="laptop">Laptop - Máy Tính Xách Tay</option>
-                    <option value="vo_case">Vỏ Case</option>
-                    <option value="man_hinh">Màn Hình Máy Tính</option>
-                    <option value="phim_chuot">Phím Chuột - Gaming Gear</option>
-                    <option value="thiet_bi_mang">Thiết Bị Mạng - Máy In - Phần Mềm</option>
-                    <option value="tan_nhiet">Tản Nhiệt - Cooling</option>
-                </select>
-                
-                <div style="display: flex; gap: 10px;">
-                    <div style="flex:1;"><label>Mã SP:</label><input type="text" name="code" id="form_code" required></div>
-                    <div style="flex:2;"><label>Tên sản phẩm:</label><input type="text" name="title" id="form_title" required></div>
-                </div>
-                <div style="display: flex; gap: 10px;">
-                    <div style="flex:1;"><label>Giá bán:</label><input type="text" name="price" id="form_price" required></div>
-                    <div style="flex:1;"><label>Giá cũ:</label><input type="text" name="old_price" id="form_oldprice"></div>
-                    <div style="flex:0.5;"><label>% Giảm:</label><input type="number" name="saving" id="form_saving"></div>
-                </div>
-
-                <label>Hình ảnh sản phẩm:</label>
-                <input type="file" name="image_file" id="form_image_file" accept="image/*">
-                <div id="current_image_preview" style="margin-bottom: 15px; font-size: 13px; color: #666; font-style: italic;"></div>
-                
-                <label>Bảo hành:</label>
-                <input type="text" name="warranty" id="form_warranty" value="36 Tháng">
-                <label>Thông số (Ngăn cách bằng dấu phẩy):</label>
-                <textarea name="specs" id="form_specs" rows="2" required></textarea>
-                
-                <div class="modal-buttons">
-                    <button type="button" class="btn-cancel" onclick="closeModal()">Hủy</button>
-                    <button type="submit" name="save_product" class="btn-save">Lưu Sản Phẩm</button>
-                </div>
-            </form>
-        </div>
-    </div>
-    <?php endif; ?>
 
     <div id="toast"><i class="fas fa-check-circle"></i> Đã thêm vào giỏ hàng thành công!</div>
 
@@ -520,30 +425,6 @@ $fake_tags = [
             }
             bindAddToCart();
         });
-
-        function openAddModal() {
-            document.getElementById('modalTitle').innerText = "Thêm Sản Phẩm Mới";
-            document.getElementById('form_id').value = "";
-            const urlParams = new URLSearchParams(window.location.search);
-            document.getElementById('form_category').value = urlParams.get('category') ? urlParams.get('category') : "pc_gaming_intel"; 
-            document.getElementById('form_code').value = ""; document.getElementById('form_title').value = ""; document.getElementById('form_price').value = ""; document.getElementById('form_oldprice').value = ""; document.getElementById('form_saving').value = "";
-            document.getElementById('form_old_image').value = ""; document.getElementById('form_image_file').value = ""; document.getElementById('current_image_preview').innerHTML = "Chưa có ảnh nào được chọn.";
-            document.getElementById('form_warranty').value = "36 Tháng"; document.getElementById('form_specs').value = "";
-            document.getElementById('productModal').style.display = "flex";
-        }
-
-        function openEditModal(btn) {
-            document.getElementById('modalTitle').innerText = "Sửa Sản Phẩm";
-            document.getElementById('form_id').value = btn.getAttribute('data-id');
-            document.getElementById('form_category').value = btn.getAttribute('data-category') || 'pc_gaming_intel';
-            document.getElementById('form_code').value = btn.getAttribute('data-code'); document.getElementById('form_title').value = btn.getAttribute('data-title'); document.getElementById('form_price').value = btn.getAttribute('data-price'); document.getElementById('form_oldprice').value = btn.getAttribute('data-oldprice'); document.getElementById('form_saving').value = btn.getAttribute('data-saving');
-            let imgPath = btn.getAttribute('data-image');
-            document.getElementById('form_old_image').value = imgPath; document.getElementById('form_image_file').value = ""; document.getElementById('current_image_preview').innerHTML = "Ảnh hiện tại: <img src='" + imgPath + "' style='max-height: 50px; vertical-align: middle; margin-left: 10px; border-radius:4px; border: 1px solid #ccc;'>";
-            document.getElementById('form_warranty').value = btn.getAttribute('data-warranty'); document.getElementById('form_specs').value = btn.getAttribute('data-specs');
-            document.getElementById('productModal').style.display = "flex";
-        }
-
-        function closeModal() { document.getElementById('productModal').style.display = "none"; }
     </script>
 </body>
 </html>
